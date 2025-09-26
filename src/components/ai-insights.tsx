@@ -44,7 +44,7 @@ export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
       setTips('');
       try {
         const bmiHistory = history.map(({ date, bmi }) => ({ date, bmi }));
-        const result = await generatePersonalizedWeightLossTips({ bmiHistory, weightGoal: bmiGoal });
+        const result = await generatePersonalizedWeightLossTips({ bmiHistory, bmiGoal: bmiGoal });
         setTips(result.tips);
       } catch (error) {
         toast({

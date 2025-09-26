@@ -1,6 +1,6 @@
 'use server';
 /**
- * @fileOverview Generates personalized weight loss tips based on BMI history and weight goals.
+ * @fileOverview Generates personalized weight loss tips based on BMI history and BMI goals.
  *
  * - generatePersonalizedWeightLossTips - A function that generates personalized weight loss tips.
  * - GeneratePersonalizedWeightLossTipsInput - The input type for the generatePersonalizedWeightLossTips function.
@@ -17,7 +17,7 @@ const GeneratePersonalizedWeightLossTipsInputSchema = z.object({
       bmi: z.number().describe('The BMI value.'),
     }))
     .describe('Historical BMI data of the user.'),
-  weightGoal: z
+  bmiGoal: z
     .number()
     .describe('The target BMI value the user wants to achieve.'),
 });
@@ -28,7 +28,7 @@ export type GeneratePersonalizedWeightLossTipsInput = z.infer<
 const GeneratePersonalizedWeightLossTipsOutputSchema = z.object({
   tips: z
     .string()
-    .describe('Personalized weight loss tips based on BMI history and weight goal.'),
+    .describe('Personalized weight loss tips based on BMI history and BMI goal. The tips should be formatted as a bulleted list.'),
 });
 export type GeneratePersonalizedWeightLossTipsOutput = z.infer<
   typeof GeneratePersonalizedWeightLossTipsOutputSchema
@@ -44,16 +44,16 @@ const prompt = ai.definePrompt({
   name: 'generatePersonalizedWeightLossTipsPrompt',
   input: {schema: GeneratePersonalizedWeightLossTipsInputSchema},
   output: {schema: GeneratePersonalizedWeightLossTipsOutputSchema},
-  prompt: `Given the user's BMI history and weight goal, generate personalized weight loss tips.
+  prompt: `You are a helpful and encouraging fitness and nutrition expert. Based on the user's BMI history and their goal, provide actionable and personalized tips to help them reach their target BMI.
 
-BMI History:
+User's BMI History:
 {{#each bmiHistory}}
-- Date: {{date}}, BMI: {{bmi}}
+- On {{date}}, BMI was {{bmi}}.
 {{/each}}
 
-Weight Goal: {{weightGoal}}
+User's BMI Goal: {{bmiGoal}}
 
-Tips:`,
+Provide a few concise, encouraging, and easy-to-follow tips as a bulleted list to help the user achieve their goal.`,
 });
 
 const generatePersonalizedWeightLossTipsFlow = ai.defineFlow(
