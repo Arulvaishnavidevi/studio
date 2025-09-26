@@ -27,8 +27,8 @@ export type GeneratePersonalizedWeightLossTipsInput = z.infer<
 
 const GeneratePersonalizedWeightLossTipsOutputSchema = z.object({
   tips: z
-    .string()
-    .describe('Personalized weight loss tips based on BMI history and BMI goal. The tips should be formatted as a bulleted list.'),
+    .array(z.string())
+    .describe('A list of personalized weight loss tips based on BMI history and BMI goal.'),
 });
 export type GeneratePersonalizedWeightLossTipsOutput = z.infer<
   typeof GeneratePersonalizedWeightLossTipsOutputSchema
@@ -53,7 +53,7 @@ User's BMI History:
 
 User's BMI Goal: {{bmiGoal}}
 
-Provide a few concise, encouraging, and easy-to-follow tips as a bulleted list to help the user achieve their goal.`,
+Provide a few concise, encouraging, and easy-to-follow tips as an array of strings to help the user achieve their goal.`,
 });
 
 const generatePersonalizedWeightLossTipsFlow = ai.defineFlow(

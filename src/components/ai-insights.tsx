@@ -9,30 +9,21 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import type { BmiEntry } from '@/lib/definitions';
 import { HeartPulse, Lightbulb, Sparkles } from 'lucide-react';
-import { useState, useTransition, useMemo } from 'react';
+import { useState, useTransition } from 'react';
 
 type AiInsightsProps = {
   history: BmiEntry[];
   bmiGoal: number;
 };
 
-const parseBulletPoints = (text: string) => {
-    if (!text) return [];
-    return text.split('\n').map(item => item.trim().replace(/^-|^\*|^\•/, '').trim()).filter(item => item.length > 0);
-}
-
 export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
   const [isSummaryPending, startSummaryTransition] = useTransition();
   const [isTipsPending, startTipsTransition] = useTransition();
   const [isAdvicePending, startAdviceTransition] = useTransition();
   const [summary, setSummary] = useState<string>('');
-  const [tips, setTips] = useState<string>('');
-  const [advice, setAdvice] = useState<string>('');
+  const [tips, setTips] = useState<string[]>([]);
+  const [advice, setAdvice] = useState<string[]>([]);
   const { toast } = useToast();
-
-  const parsedTips = useMemo(() => parseBulletPoints(tips), [tips]);
-  const parsedAdvice = useMemo(() => parseBulletPoints(advice), [advice]);
-
 
   const handleGetSummary = () => {
     startSummaryTransition(async () => {
@@ -53,7 +44,7 @@ export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
 
   const handleGetTips = () => {
     startTipsTransition(async () => {
-      setTips('');
+      setTips([]);
       try {
         const bmiHistory = history.map(({ date, bmi }) => ({ date, bmi }));
         const result = await generatePersonalizedWeightLossTips({ bmiHistory, bmiGoal: bmiGoal });
@@ -70,7 +61,7 @@ export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
 
   const handleGetAdvice = () => {
     startAdviceTransition(async () => {
-      setAdvice('');
+      setAdvice([]);
       try {
         const result = await generateWellnessAdvice();
         setAdvice(result.advice);
@@ -125,9 +116,9 @@ export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
                   <Skeleton className="h-4 w-5/6" />
                   <Skeleton className="h-4 w-3/4" />
                 </div>
-              ) : parsedTips.length > 0 ? (
+              ) : tips.length > 0 ? (
                 <ul className="text-sm list-disc pl-5 space-y-1">
-                  {parsedTips.map((tip, index) => (
+                  {tips.map((tip, index) => (
                     <li key={index}>{tip}</li>
                   ))}
                 </ul>
@@ -152,9 +143,9 @@ export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
                   <Skeleton className="h-4 w-5/6" />
                   <Skeleton className="h-4 w-3/4" />
                 </div>
-              ) : parsedAdvice.length > 0 ? (
+              ) : advice.length > 0 ? (
                 <ul className="text-sm list-disc pl-5 space-y-1">
-                  {parsedAdvice.map((item, index) => (
+                  {advice.map((item, index) => (
                       <li key={index}>{item}</li>
                   ))}
                 </ul>

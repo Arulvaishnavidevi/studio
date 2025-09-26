@@ -11,8 +11,8 @@ import {z} from 'genkit';
 
 const GenerateWellnessAdviceOutputSchema = z.object({
   advice: z
-    .string()
-    .describe('A list of general wellness tips covering diet, exercise, and mental well-being, formatted as a bulleted list.'),
+    .array(z.string())
+    .describe('A list of general wellness tips covering diet, exercise, and mental well-being.'),
 });
 export type GenerateWellnessAdviceOutput = z.infer<
   typeof GenerateWellnessAdviceOutputSchema
@@ -28,7 +28,7 @@ const prompt = ai.definePrompt({
   prompt: `You are a friendly and encouraging health and wellness expert. 
 Provide a few concise, actionable, and easy-to-follow tips for general well-being. 
 Cover a mix of topics including nutrition, physical activity, and mental health. 
-Format the advice as a bulleted list.`,
+Return the advice as an array of strings.`,
 });
 
 const generateWellnessAdviceFlow = ai.defineFlow(
