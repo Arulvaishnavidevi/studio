@@ -10,6 +10,10 @@ import { AiInsights } from '@/components/ai-insights';
 import { ScaleIcon } from '@/components/icons';
 import { calculateBmi, getBmiCategoryInfo } from '@/lib/bmi';
 import { format } from 'date-fns';
+import { Button } from './ui/button';
+import { auth } from '@/lib/firebase';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/hooks/use-auth';
 
 const initialHistory: BmiEntry[] = [
   { date: '2023-10-01', weight: 75, height: 180, bmi: 23.1 },
@@ -20,6 +24,8 @@ const initialHistory: BmiEntry[] = [
 ];
 
 export default function BmiJourneyPage() {
+  const { user } = useAuth();
+  const router = useRouter();
   const [unitSystem, setUnitSystem] = useState<UnitSystem>('metric');
   const [currentBmiResult, setCurrentBmiResult] = useState<{ bmi: number; categoryInfo: BmiCategoryInfo } | null>(null);
   const [history, setHistory] = useState<BmiEntry[]>(initialHistory);
@@ -62,6 +68,11 @@ export default function BmiJourneyPage() {
     setHistory(prev => prev.filter(entry => entry.date !== date));
   };
 
+  const handleLogout = async () => {
+    await auth.signOut();
+    router.push('/login');
+  };
+
 
   return (
     <main className="container mx-auto p-4 py-8 md:p-8 lg:p-12 font-sans">
@@ -72,9 +83,12 @@ export default function BmiJourneyPage() {
             BMI Journey
           </h1>
         </div>
-        <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-          Your personal dashboard to track, visualize, and understand your Body Mass Index.
-        </p>
+        <div className="flex justify-center items-center gap-4">
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+                Welcome, {user?.email}!
+            </p>
+            <Button variant="link" onClick={handleLogout}>Logout</Button>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
