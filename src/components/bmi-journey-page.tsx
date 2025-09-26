@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import type { BmiEntry, BmiCategoryInfo, UnitSystem } from '@/lib/definitions';
 import { CalculatorForm } from '@/components/calculator-form';
 import { ResultDisplay } from '@/components/result-display';
 import { BmiChart } from '@/components/bmi-chart';
 import { HistorySection } from '@/components/history-section';
-import { AiInsights } from '@/components/ai-insights';
+import { NutritionAdvice } from '@/components/nutrition-advice';
 import { ScaleIcon } from '@/components/icons';
 import { calculateBmi, getBmiCategoryInfo } from '@/lib/bmi';
 import { format } from 'date-fns';
@@ -92,7 +92,7 @@ export default function BmiJourneyPage() {
                 <div className="lg:col-span-3 flex flex-col gap-8">
                 <BmiChart history={history} goal={bmiGoal} onGoalChange={setBmiGoal} />
                 <HistorySection history={history} addHistoryEntry={addHistoryEntry} removeHistoryEntry={removeHistoryEntry} unitSystem={unitSystem} />
-                <AiInsights history={history} bmiGoal={bmiGoal} />
+                <NutritionAdvice />
                 </div>
             </div>
         )}
