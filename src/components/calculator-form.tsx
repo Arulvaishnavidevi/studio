@@ -30,8 +30,8 @@ export function CalculatorForm({ unitSystem, onUnitSystemChange, onCalculate }: 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      weight: unitSystem === 'metric' ? 70 : 155,
-      height: unitSystem === 'metric' ? 175 : 69,
+      weight: 70,
+      height: 175,
       height_ft: 5,
       height_in: 9,
     },
@@ -39,25 +39,28 @@ export function CalculatorForm({ unitSystem, onUnitSystemChange, onCalculate }: 
 
   useEffect(() => {
     const { weight, height, height_ft, height_in } = form.getValues();
-    let newWeight = weight, newHeight = height;
-
+    let newWeight = weight, newHeight = height, newHeightFt = height_ft, newHeightIn = height_in;
+    
     if (unitSystem === 'metric') {
       // from imperial to metric
-      newWeight = Math.round(weight / 2.20462);
-      newHeight = convertHeightToMetric(height_ft || 0, height_in || 0);
+      newWeight = 155 / 2.20462;
+      newHeight = convertHeightToMetric(5, 9);
+      newHeightFt = 5;
+      newHeightIn = 9;
     } else {
       // from metric to imperial
-      newWeight = Math.round(weight * 2.20462);
-      const { feet, inches } = convertHeightToImperial(height);
-      form.setValue('height_ft', feet);
-      form.setValue('height_in', inches);
+      newWeight = 70 * 2.20462;
+      const { feet, inches } = convertHeightToImperial(175);
       newHeight = (feet * 12) + inches;
+      newHeightFt = feet;
+      newHeightIn = inches;
     }
 
     form.reset({
-      ...form.getValues(),
-      weight: newWeight,
-      height: newHeight
+      weight: Math.round(newWeight),
+      height: newHeight,
+      height_ft: newHeightFt,
+      height_in: newHeightIn
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unitSystem]);
