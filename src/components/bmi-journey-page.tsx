@@ -10,37 +10,24 @@ import { AiInsights } from '@/components/ai-insights';
 import { ScaleIcon } from '@/components/icons';
 import { calculateBmi, getBmiCategoryInfo } from '@/lib/bmi';
 import { format } from 'date-fns';
-import { useAuth } from '@/components/auth-provider';
-import { collection, doc, getDocs, setDoc, deleteDoc, onSnapshot, query, orderBy } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import { Button } from './ui/button';
-import { auth } from '@/lib/firebase';
+
+const initialHistory: BmiEntry[] = [
+  { date: '2023-10-01', weight: 85, height: 175, bmi: 27.8 },
+  { date: '2023-11-01', weight: 84, height: 175, bmi: 27.4 },
+  { date: '2023-12-01', weight: 83, height: 175, bmi: 27.1 },
+  { date: '2024-01-01', weight: 82, height: 175, bmi: 26.8 },
+  { date: '2024-02-01', weight: 81, height: 175, bmi: 26.5 },
+  { date: '2024-03-01', weight: 80, height: 175, bmi: 26.1 },
+];
+
 
 export default function BmiJourneyPage() {
-  const { user } = useAuth();
   const [unitSystem, setUnitSystem] = useState<UnitSystem>('metric');
   const [currentBmiResult, setCurrentBmiResult] = useState<{ bmi: number; categoryInfo: BmiCategoryInfo } | null>(null);
-  const [history, setHistory] = useState<BmiEntry[]>([]);
+  const [history, setHistory] = useState<BmiEntry[]>(initialHistory);
   const [bmiGoal, setBmiGoal] = useState<number>(22);
-  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const historyCollection = collection(db, 'users', user.uid, 'bmiHistory');
-    const q = query(historyCollection, orderBy('date'));
-    
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-        const historyData = querySnapshot.docs.map(doc => doc.data() as BmiEntry);
-        setHistory(historyData);
-        setLoadingHistory(false);
-    }, (error) => {
-        console.error("Error fetching history: ", error);
-        setLoadingHistory(false);
-    });
-
-    return () => unsubscribe();
-}, [user]);
 
   const handleCalculate = async (weight: number, height: number) => {
     const bmi = calculateBmi(weight, height, unitSystem);
@@ -50,29 +37,24 @@ export default function BmiJourneyPage() {
     const today = format(new Date(), 'yyyy-MM-dd');
     const newEntry: BmiEntry = { date: today, weight, height, bmi };
     
-    if (user) {
-        await addHistoryEntry(newEntry);
-    }
+    addHistoryEntry(newEntry);
   };
 
-  const addHistoryEntry = async (entry: BmiEntry) => {
-    if (!user) return;
-    try {
-        const historyRef = doc(db, 'users', user.uid, 'bmiHistory', entry.date);
-        await setDoc(historyRef, entry, { merge: true });
-    } catch(e) {
-        console.error("Error adding document: ", e);
-    }
+  const addHistoryEntry = (entry: BmiEntry) => {
+    setHistory(prevHistory => {
+        const existingEntryIndex = prevHistory.findIndex(e => e.date === entry.date);
+        if (existingEntryIndex > -1) {
+            const updatedHistory = [...prevHistory];
+            updatedHistory[existingEntryIndex] = entry;
+            return updatedHistory;
+        }
+        const newHistory = [...prevHistory, entry];
+        return newHistory.sort((a,b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    });
   };
   
-  const removeHistoryEntry = async (date: string) => {
-    if (!user) return;
-    try {
-        const historyRef = doc(db, 'users', user.uid, 'bmiHistory', date);
-        await deleteDoc(historyRef);
-    } catch(e) {
-        console.error("Error removing document: ", e);
-    }
+  const removeHistoryEntry = (date: string) => {
+    setHistory(prevHistory => prevHistory.filter(e => e.date !== date));
   };
 
   return (
@@ -88,7 +70,6 @@ export default function BmiJourneyPage() {
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
                 Track and visualize your Body Mass Index (BMI) over time.
             </p>
-            <Button variant="ghost" onClick={() => auth.signOut()}>Sign Out</Button>
         </div>
       </header>
         {loadingHistory ? (
