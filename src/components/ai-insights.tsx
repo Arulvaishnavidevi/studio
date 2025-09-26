@@ -1,13 +1,14 @@
 'use client';
 
 import { generatePersonalizedWeightLossTips } from '@/ai/flows/generate-personalized-weight-loss-tips';
+import { generateWellnessAdvice } from '@/ai/flows/generate-wellness-advice';
 import { summarizeBmiTrends } from '@/ai/flows/summarize-bmi-trends';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import type { BmiEntry } from '@/lib/definitions';
-import { Lightbulb, Sparkles } from 'lucide-react';
+import { HeartPulse, Lightbulb, Sparkles } from 'lucide-react';
 import { useState, useTransition } from 'react';
 
 type AiInsightsProps = {
@@ -18,8 +19,10 @@ type AiInsightsProps = {
 export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
   const [isSummaryPending, startSummaryTransition] = useTransition();
   const [isTipsPending, startTipsTransition] = useTransition();
+  const [isAdvicePending, startAdviceTransition] = useTransition();
   const [summary, setSummary] = useState<string>('');
   const [tips, setTips] = useState<string>('');
+  const [advice, setAdvice] = useState<string>('');
   const { toast } = useToast();
 
   const handleGetSummary = () => {
@@ -50,6 +53,22 @@ export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
         toast({
           title: 'Error Generating Tips',
           description: 'There was an issue getting your AI tips. Please try again.',
+          variant: 'destructive',
+        });
+      }
+    });
+  };
+
+  const handleGetAdvice = () => {
+    startAdviceTransition(async () => {
+      setAdvice('');
+      try {
+        const result = await generateWellnessAdvice();
+        setAdvice(result.advice);
+      } catch (error) {
+        toast({
+          title: 'Error Generating Advice',
+          description: 'There was an issue getting your wellness advice. Please try again.',
           variant: 'destructive',
         });
       }
@@ -107,6 +126,30 @@ export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
             </div>
           </div>
         </div>
+
+        <div className="p-4 border rounded-lg bg-secondary/50 space-y-4">
+          <div className="flex items-start gap-4">
+            <HeartPulse className="h-6 w-6 text-primary mt-1 shrink-0" />
+            <div>
+              <h4 className="font-semibold">General Wellness Advice</h4>
+              <p className="text-sm text-muted-foreground mb-2">General tips for a healthier lifestyle.</p>
+              {isAdvicePending ? (
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-5/6" />
+                  <Skeleton className="h-4 w-3/4" />
+                </div>
+              ) : advice ? (
+                <div className="text-sm whitespace-pre-wrap">{advice}</div>
+              ) : (
+                <Button size="sm" onClick={handleGetAdvice} disabled={isAdvicePending}>
+                  Get Wellness Advice
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+
       </CardContent>
     </Card>
   );
