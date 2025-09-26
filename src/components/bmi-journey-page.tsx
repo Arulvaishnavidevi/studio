@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { BmiEntry, BmiCategoryInfo, UnitSystem } from '@/lib/definitions';
 import { CalculatorForm } from '@/components/calculator-form';
 import { ResultDisplay } from '@/components/result-display';
@@ -10,56 +10,69 @@ import { AiInsights } from '@/components/ai-insights';
 import { ScaleIcon } from '@/components/icons';
 import { calculateBmi, getBmiCategoryInfo } from '@/lib/bmi';
 import { format } from 'date-fns';
-
-const initialHistory: BmiEntry[] = [
-  { date: '2023-10-01', weight: 75, height: 180, bmi: 23.1 },
-  { date: '2023-11-01', weight: 74, height: 180, bmi: 22.8 },
-  { date: '2023-12-01', weight: 74.5, height: 180, bmi: 23.0 },
-  { date: '2024-01-01', weight: 73, height: 180, bmi: 22.5 },
-  { date: '2024-02-01', weight: 72, height: 180, bmi: 22.2 },
-];
+import { useAuth } from '@/components/auth-provider';
+import { collection, doc, getDocs, setDoc, deleteDoc, onSnapshot, query, orderBy } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { Button } from './ui/button';
+import { auth } from '@/lib/firebase';
 
 export default function BmiJourneyPage() {
+  const { user } = useAuth();
   const [unitSystem, setUnitSystem] = useState<UnitSystem>('metric');
   const [currentBmiResult, setCurrentBmiResult] = useState<{ bmi: number; categoryInfo: BmiCategoryInfo } | null>(null);
-  const [history, setHistory] = useState<BmiEntry[]>(initialHistory);
+  const [history, setHistory] = useState<BmiEntry[]>([]);
   const [bmiGoal, setBmiGoal] = useState<number>(22);
+  const [loadingHistory, setLoadingHistory] = useState(true);
 
-  const handleCalculate = (weight: number, height: number) => {
+  useEffect(() => {
+    if (!user) return;
+
+    const historyCollection = collection(db, 'users', user.uid, 'bmiHistory');
+    const q = query(historyCollection, orderBy('date'));
+    
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const historyData = querySnapshot.docs.map(doc => doc.data() as BmiEntry);
+        setHistory(historyData);
+        setLoadingHistory(false);
+    }, (error) => {
+        console.error("Error fetching history: ", error);
+        setLoadingHistory(false);
+    });
+
+    return () => unsubscribe();
+}, [user]);
+
+  const handleCalculate = async (weight: number, height: number) => {
     const bmi = calculateBmi(weight, height, unitSystem);
     const categoryInfo = getBmiCategoryInfo(bmi);
     setCurrentBmiResult({ bmi, categoryInfo });
 
-    const isTodayEntry = history.find(entry => entry.date === format(new Date(), 'yyyy-MM-dd'));
-    if (!isTodayEntry) {
-        addHistoryEntry({date: new Date(), weight, height});
-    } else {
-        // Update today's entry
-        setHistory(prev => prev.map(entry => 
-            entry.date === format(new Date(), 'yyyy-MM-dd') ? { ...entry, weight, height, bmi } : entry
-        ));
+    const today = format(new Date(), 'yyyy-MM-dd');
+    const newEntry: BmiEntry = { date: today, weight, height, bmi };
+    
+    if (user) {
+        await addHistoryEntry(newEntry);
     }
   };
 
-  const addHistoryEntry = ({ date, weight, height }: { date: Date; weight: number; height: number; }) => {
-    const formattedDate = format(date, 'yyyy-MM-dd');
-    const bmi = calculateBmi(weight, height, unitSystem);
-    
-    // Avoid adding duplicate dates
-    if (history.some(entry => entry.date === formattedDate)) {
-      // Maybe show a toast notification here in a real app
-      console.warn('An entry for this date already exists.');
-      return;
+  const addHistoryEntry = async (entry: BmiEntry) => {
+    if (!user) return;
+    try {
+        const historyRef = doc(db, 'users', user.uid, 'bmiHistory', entry.date);
+        await setDoc(historyRef, entry, { merge: true });
+    } catch(e) {
+        console.error("Error adding document: ", e);
     }
-    
-    const newEntry: BmiEntry = { date: formattedDate, weight, height, bmi };
-    
-    const updatedHistory = [...history, newEntry].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    setHistory(updatedHistory);
   };
   
-  const removeHistoryEntry = (date: string) => {
-    setHistory(prev => prev.filter(entry => entry.date !== date));
+  const removeHistoryEntry = async (date: string) => {
+    if (!user) return;
+    try {
+        const historyRef = doc(db, 'users', user.uid, 'bmiHistory', date);
+        await deleteDoc(historyRef);
+    } catch(e) {
+        console.error("Error removing document: ", e);
+    }
   };
 
   return (
@@ -71,26 +84,38 @@ export default function BmiJourneyPage() {
             BMI Journey
           </h1>
         </div>
-        <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Track and visualize your Body Mass Index (BMI) over time.
-        </p>
+        <div className='flex items-center justify-center gap-4'>
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+                Track and visualize your Body Mass Index (BMI) over time.
+            </p>
+            <Button variant="ghost" onClick={() => auth.signOut()}>Sign Out</Button>
+        </div>
       </header>
-
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
-        <div className="lg:col-span-2 flex flex-col gap-8">
-          <CalculatorForm
-            unitSystem={unitSystem}
-            onUnitSystemChange={setUnitSystem}
-            onCalculate={handleCalculate}
-          />
-          {currentBmiResult && <ResultDisplay result={currentBmiResult} />}
-        </div>
-        <div className="lg:col-span-3 flex flex-col gap-8">
-          <BmiChart history={history} goal={bmiGoal} onGoalChange={setBmiGoal} />
-          <HistorySection history={history} addHistoryEntry={addHistoryEntry} removeHistoryEntry={removeHistoryEntry} unitSystem={unitSystem} />
-          <AiInsights history={history} bmiGoal={bmiGoal} />
-        </div>
-      </div>
+        {loadingHistory ? (
+             <div className="flex h-48 items-center justify-center">
+                <div className="flex items-center space-x-2">
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+                    <p className="text-muted-foreground">Loading Your BMI History...</p>
+                </div>
+            </div>
+        ) : (
+             <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
+                <div className="lg:col-span-2 flex flex-col gap-8">
+                <CalculatorForm
+                    unitSystem={unitSystem}
+                    onUnitSystemChange={setUnitSystem}
+                    onCalculate={handleCalculate}
+                />
+                {currentBmiResult && <ResultDisplay result={currentBmiResult} />}
+                </div>
+                <div className="lg:col-span-3 flex flex-col gap-8">
+                <BmiChart history={history} goal={bmiGoal} onGoalChange={setBmiGoal} />
+                <HistorySection history={history} addHistoryEntry={addHistoryEntry} removeHistoryEntry={removeHistoryEntry} unitSystem={unitSystem} />
+                <AiInsights history={history} bmiGoal={bmiGoal} />
+                </div>
+            </div>
+        )}
+     
     </main>
   );
 }

@@ -26,6 +26,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { calculateBmi } from '@/lib/bmi';
 
 const formSchema = z.object({
   date: z.date(),
@@ -35,7 +36,7 @@ const formSchema = z.object({
 
 type HistorySectionProps = {
   history: BmiEntry[];
-  addHistoryEntry: (data: { date: Date; weight: number; height: number }) => void;
+  addHistoryEntry: (entry: BmiEntry) => void;
   removeHistoryEntry: (date: string) => void;
   unitSystem: UnitSystem;
 };
@@ -52,7 +53,14 @@ export function HistorySection({ history, addHistoryEntry, removeHistoryEntry, u
   });
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    addHistoryEntry(values);
+    const heightForBmi = unitSystem === 'imperial' ? values.height : values.height;
+    const newEntry: BmiEntry = {
+        date: format(values.date, 'yyyy-MM-dd'),
+        weight: values.weight,
+        height: values.height,
+        bmi: calculateBmi(values.weight, heightForBmi, unitSystem)
+    }
+    addHistoryEntry(newEntry);
     form.reset();
     setIsFormOpen(false);
   }
@@ -186,7 +194,7 @@ export function HistorySection({ history, addHistoryEntry, removeHistoryEntry, u
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center h-24">
-                    No historical data yet.
+                    No historical data yet. Add your first entry!
                   </TableCell>
                 </TableRow>
               )}
