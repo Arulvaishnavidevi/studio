@@ -9,12 +9,17 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import type { BmiEntry } from '@/lib/definitions';
 import { HeartPulse, Lightbulb, Sparkles } from 'lucide-react';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useMemo } from 'react';
 
 type AiInsightsProps = {
   history: BmiEntry[];
   bmiGoal: number;
 };
+
+const parseBulletPoints = (text: string) => {
+    if (!text) return [];
+    return text.split('\n').map(item => item.trim().replace(/^-|^\*|^\•/, '').trim()).filter(item => item.length > 0);
+}
 
 export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
   const [isSummaryPending, startSummaryTransition] = useTransition();
@@ -24,6 +29,10 @@ export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
   const [tips, setTips] = useState<string>('');
   const [advice, setAdvice] = useState<string>('');
   const { toast } = useToast();
+
+  const parsedTips = useMemo(() => parseBulletPoints(tips), [tips]);
+  const parsedAdvice = useMemo(() => parseBulletPoints(advice), [advice]);
+
 
   const handleGetSummary = () => {
     startSummaryTransition(async () => {
@@ -116,8 +125,12 @@ export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
                   <Skeleton className="h-4 w-5/6" />
                   <Skeleton className="h-4 w-3/4" />
                 </div>
-              ) : tips ? (
-                <div className="text-sm whitespace-pre-wrap">{tips}</div>
+              ) : parsedTips.length > 0 ? (
+                <ul className="text-sm list-disc pl-5 space-y-1">
+                  {parsedTips.map((tip, index) => (
+                    <li key={index}>{tip}</li>
+                  ))}
+                </ul>
               ) : (
                 <Button size="sm" onClick={handleGetTips} disabled={isTipsPending}>
                   Generate Tips
@@ -139,8 +152,12 @@ export function AiInsights({ history, bmiGoal }: AiInsightsProps) {
                   <Skeleton className="h-4 w-5/6" />
                   <Skeleton className="h-4 w-3/4" />
                 </div>
-              ) : advice ? (
-                <div className="text-sm whitespace-pre-wrap">{advice}</div>
+              ) : parsedAdvice.length > 0 ? (
+                <ul className="text-sm list-disc pl-5 space-y-1">
+                  {parsedAdvice.map((item, index) => (
+                      <li key={index}>{item}</li>
+                  ))}
+                </ul>
               ) : (
                 <Button size="sm" onClick={handleGetAdvice} disabled={isAdvicePending}>
                   Get Wellness Advice
