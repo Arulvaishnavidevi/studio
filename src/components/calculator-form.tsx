@@ -11,7 +11,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { UnitSystem } from '@/lib/definitions';
 import { Ruler, Weight } from 'lucide-react';
 import { convertHeightToImperial, convertHeightToMetric } from '@/lib/bmi';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 const formSchema = z.object({
   weight: z.coerce.number().positive('Weight must be positive.'),
@@ -27,6 +27,12 @@ type CalculatorFormProps = {
 };
 
 export function CalculatorForm({ unitSystem, onUnitSystemChange, onCalculate }: CalculatorFormProps) {
+  const [isClient, setIsClient] = useState(false);
+  
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -38,32 +44,35 @@ export function CalculatorForm({ unitSystem, onUnitSystemChange, onCalculate }: 
   });
 
   useEffect(() => {
-    const { weight, height, height_ft, height_in } = form.getValues();
-    let newWeight = weight, newHeight = height, newHeightFt = height_ft, newHeightIn = height_in;
-    
+    if (!isClient) return;
+
+    const values = form.getValues();
+    let newWeight = values.weight;
+    let newHeight = values.height;
+    let newHeightFt = values.height_ft || 0;
+    let newHeightIn = values.height_in || 0;
+
     if (unitSystem === 'metric') {
       // from imperial to metric
-      newWeight = 155 / 2.20462;
-      newHeight = convertHeightToMetric(5, 9);
-      newHeightFt = 5;
-      newHeightIn = 9;
+      newWeight = values.weight / 2.20462;
+      newHeight = convertHeightToMetric(newHeightFt, newHeightIn);
     } else {
       // from metric to imperial
-      newWeight = 70 * 2.20462;
-      const { feet, inches } = convertHeightToImperial(175);
-      newHeight = (feet * 12) + inches;
+      newWeight = values.weight * 2.20462;
+      const { feet, inches } = convertHeightToImperial(values.height);
       newHeightFt = feet;
       newHeightIn = inches;
+      newHeight = (feet * 12) + inches;
     }
 
     form.reset({
       weight: Math.round(newWeight),
-      height: newHeight,
+      height: Math.round(newHeight),
       height_ft: newHeightFt,
       height_in: newHeightIn
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unitSystem]);
+  }, [unitSystem, isClient]);
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     let height = values.height;
