@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
@@ -47,18 +47,26 @@ export function HistorySection({ history, addHistoryEntry, removeHistoryEntry, u
     resolver: zodResolver(formSchema),
     defaultValues: {
       date: new Date(),
-      weight: unitSystem === 'metric' ? 70 : 155,
-      height: unitSystem === 'metric' ? 175 : 69,
+      weight: 70,
+      height: 175,
     },
   });
 
+  useEffect(() => {
+    form.reset({
+        date: new Date(),
+        weight: unitSystem === 'metric' ? 70 : 155,
+        height: unitSystem === 'metric' ? 175 : 69,
+    });
+  }, [unitSystem, form, isFormOpen]);
+
+
   function onSubmit(values: z.infer<typeof formSchema>) {
-    const heightForBmi = unitSystem === 'imperial' ? values.height : values.height;
     const newEntry: BmiEntry = {
         date: format(values.date, 'yyyy-MM-dd'),
         weight: values.weight,
         height: values.height,
-        bmi: calculateBmi(values.weight, heightForBmi, unitSystem)
+        bmi: calculateBmi(values.weight, values.height, unitSystem)
     }
     addHistoryEntry(newEntry);
     form.reset();

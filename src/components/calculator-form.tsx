@@ -11,7 +11,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import type { UnitSystem } from '@/lib/definitions';
 import { Ruler, Weight } from 'lucide-react';
 import { convertHeightToImperial, convertHeightToMetric } from '@/lib/bmi';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 const formSchema = z.object({
   weight: z.coerce.number().positive('Weight must be positive.'),
@@ -27,12 +27,6 @@ type CalculatorFormProps = {
 };
 
 export function CalculatorForm({ unitSystem, onUnitSystemChange, onCalculate }: CalculatorFormProps) {
-  const [isClient, setIsClient] = useState(false);
-  
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
-
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -43,36 +37,35 @@ export function CalculatorForm({ unitSystem, onUnitSystemChange, onCalculate }: 
     },
   });
 
-  useEffect(() => {
-    if (!isClient) return;
-
+  const handleUnitSystemChange = (newUnitSystem: UnitSystem) => {
     const values = form.getValues();
     let newWeight = values.weight;
     let newHeight = values.height;
     let newHeightFt = values.height_ft || 0;
     let newHeightIn = values.height_in || 0;
 
-    if (unitSystem === 'metric') {
+    if (newUnitSystem === 'metric' && unitSystem === 'imperial') {
       // from imperial to metric
       newWeight = values.weight / 2.20462;
-      newHeight = convertHeightToMetric(newHeightFt, newHeightIn);
-    } else {
+      const totalInches = (values.height_ft || 0) * 12 + (values.height_in || 0);
+      newHeight = totalInches * 2.54;
+    } else if (newUnitSystem === 'imperial' && unitSystem === 'metric') {
       // from metric to imperial
       newWeight = values.weight * 2.20462;
       const { feet, inches } = convertHeightToImperial(values.height);
       newHeightFt = feet;
       newHeightIn = inches;
-      newHeight = (feet * 12) + inches;
+      newHeight = values.height; // Keep cm value for hidden field
     }
 
     form.reset({
       weight: Math.round(newWeight),
       height: Math.round(newHeight),
       height_ft: newHeightFt,
-      height_in: newHeightIn
+      height_in: Math.round(newHeightIn),
     });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unitSystem, isClient]);
+    onUnitSystemChange(newUnitSystem);
+  }
 
   function onSubmit(values: z.infer<typeof formSchema>) {
     let height = values.height;
@@ -94,13 +87,13 @@ export function CalculatorForm({ unitSystem, onUnitSystemChange, onCalculate }: 
             <FormField
               control={form.control}
               name="unitSystem"
-              render={({ field }) => (
+              render={() => (
                 <FormItem className="space-y-3">
                   <FormLabel>Unit System</FormLabel>
                   <FormControl>
                     <RadioGroup
-                      onValueChange={(value) => onUnitSystemChange(value as UnitSystem)}
-                      defaultValue={unitSystem}
+                      onValueChange={(value) => handleUnitSystemChange(value as UnitSystem)}
+                      value={unitSystem}
                       className="flex space-x-4"
                     >
                       <FormItem className="flex items-center space-x-2 space-y-0">
@@ -131,7 +124,7 @@ export function CalculatorForm({ unitSystem, onUnitSystemChange, onCalculate }: 
                   <div className="relative">
                     <Weight className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <FormControl>
-                      <Input type="number" placeholder="e.g. 70" {...field} className="pl-10" />
+                      <Input type="number" placeholder={unitSystem === 'metric' ? "e.g. 70" : "e.g. 155"} {...field} className="pl-10" />
                     </FormControl>
                   </div>
                   <FormMessage />
