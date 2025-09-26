@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, onAuthStateChanged } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { ScaleIcon } from '@/components/icons';
 
 interface AuthContextType {
@@ -40,12 +40,14 @@ export const withPublic = <P extends object>(Component: React.ComponentType<P>) 
   return function WithPublic(props: P) {
     const { user, loading } = useAuth();
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const redirect = searchParams.get('redirect');
 
     useEffect(() => {
       if (!loading && user) {
-        router.push('/dashboard');
+        router.push(redirect || '/dashboard');
       }
-    }, [user, loading, router]);
+    }, [user, loading, router, redirect]);
 
     if (loading || user) {
       return (
